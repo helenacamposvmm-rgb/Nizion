@@ -106,7 +106,8 @@ const CreateContacts: React.FC = () => {
   return (
     <div className="max-w-4xl mx-auto space-y-8 pb-12">
       <div className="text-center space-y-4">
-        <h1 className="text-4xl font-bold tracking-tight bg-gradient-to-r from-primary to-blue-600 bg-clip-text text-transparent">
+        {/* Updated Gradient */}
+        <h1 className="text-4xl font-bold tracking-tight bg-gradient-to-r from-white to-gray-400 bg-clip-text text-transparent">
           Gerador de Contatos com IA
         </h1>
         <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
@@ -133,7 +134,7 @@ const CreateContacts: React.FC = () => {
           </div>
           
           <Button 
-            className="w-full h-12 text-base gap-2 rounded-xl" 
+            className="w-full h-12 text-base gap-2" 
             size="lg"
             onClick={generateContacts}
             isLoading={isGenerating}
@@ -147,7 +148,7 @@ const CreateContacts: React.FC = () => {
 
       {contacts.length > 0 && (
         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-6">
-          <Card className="bg-muted/30 border-primary/20">
+          <Card className="bg-muted/30 border-white/10">
             <CardHeader>
               <CardTitle className="text-xl">Contatos Gerados</CardTitle>
               <CardDescription>{contacts.length} contatos encontrados para sua busca.</CardDescription>
@@ -172,7 +173,7 @@ const CreateContacts: React.FC = () => {
                           <td className="px-4 py-3 text-muted-foreground">{contact.role}</td>
                           <td className="px-4 py-3 text-muted-foreground">{contact.company}</td>
                           <td className="px-4 py-3 text-muted-foreground">{contact.email}</td>
-                          <td className="px-4 py-3 text-blue-500">{contact.instagram}</td>
+                          <td className="px-4 py-3 text-white">{contact.instagram}</td>
                         </tr>
                       ))}
                     </tbody>

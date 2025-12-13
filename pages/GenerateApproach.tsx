@@ -1,45 +1,112 @@
 import React, { useState, useEffect } from "react";
-import { MessageSquare, Wand2, Copy, Save, Send, Check } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/Card";
+import { MessageSquare, Wand2, Copy, Save, Check, RefreshCw, Instagram, Mail, Phone, MessageCircle, Trash2, Eye } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { Textarea } from "../components/ui/Textarea";
 import { Label } from "../components/ui/Label";
 import { GoogleGenAI } from "@google/genai";
 import { Project } from "../types";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { cn } from "../lib/utils";
+import { useAuth } from "../context/AuthContext";
+import { dbProjects } from "../lib/db";
+
+interface ApproachResults {
+  instagram: string;
+  email: string;
+  whatsapp: string;
+  phone: string;
+}
 
 const GenerateApproach: React.FC = () => {
   const location = useLocation();
-
-  const [target, setTarget] = useState("");
-  const [tone, setTone] = useState("");
-  const [objective, setObjective] = useState("");
-  const [details, setDetails] = useState("");
+  const { user } = useAuth();
   
-  const [generatedMessage, setGeneratedMessage] = useState("");
+  // Form State
+  const [companyName, setCompanyName] = useState("");
+  const [contactName, setContactName] = useState("");
+  const [niche, setNiche] = useState("");
+  const [tone, setTone] = useState("Neutro");
+  const [objective, setObjective] = useState("Vender produto/serviço");
+  const [cases, setCases] = useState("");
+  
+  // Output State
+  const [results, setResults] = useState<ApproachResults | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [hasCopied, setHasCopied] = useState(false);
+  
+  // Copy feedback state map
+  const [copiedStates, setCopiedStates] = useState<Record<string, boolean>>({});
+  
+  // Project State
   const [projectName, setProjectName] = useState("");
   const [projectId, setProjectId] = useState<string | null>(null);
+  const [savedApproaches, setSavedApproaches] = useState<Project[]>([]);
+
+  useEffect(() => {
+    if (user) {
+        loadSavedApproaches();
+    }
+  }, [user]);
 
   useEffect(() => {
     if (location.state && (location.state as any).project) {
       const project = (location.state as any).project as Project;
-      setTarget(project.formData.target || "");
-      setTone(project.formData.tone || "");
-      setObjective(project.formData.objective || "");
-      setDetails(project.formData.details || "");
-      
-      setGeneratedMessage(project.prompt);
-      setProjectName(project.name);
-      setProjectId(project.id);
+      loadApproach(project);
     }
   }, [location.state]);
 
-  const generateMessage = async () => {
-    if (!target.trim()) {
-      alert("Por favor, defina o tipo de cliente.");
+  const loadSavedApproaches = () => {
+    if (!user) return;
+    const allProjects = dbProjects.getByUserId(user.id);
+    const approaches = allProjects.filter(p => p.type === 'approach');
+    setSavedApproaches(approaches.sort((a, b) => parseInt(b.id) - parseInt(a.id)));
+  };
+
+  const loadApproach = (project: Project) => {
+      setCompanyName(project.formData.companyName || "");
+      setContactName(project.formData.contactName || "");
+      setNiche(project.formData.niche || "");
+      setTone(project.formData.tone || "Neutro");
+      setObjective(project.formData.objective || "Vender produto/serviço");
+      setCases(project.formData.cases || "");
+      
+      try {
+        const parsed = JSON.parse(project.prompt);
+        if (parsed.instagram || parsed.email) {
+          setResults(parsed);
+        } else {
+           setResults({
+             instagram: "",
+             email: "",
+             whatsapp: project.prompt,
+             phone: ""
+           });
+        }
+      } catch (e) {
+         setResults({
+             instagram: "",
+             email: "",
+             whatsapp: project.prompt,
+             phone: ""
+           });
+      }
+
+      setProjectName(project.name);
+      setProjectId(project.id);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleDelete = (id: string) => {
+      if (confirm("Tem certeza que deseja excluir esta abordagem?")) {
+          dbProjects.delete(id);
+          loadSavedApproaches();
+      }
+  };
+
+  const generateMessages = async () => {
+    if (!companyName.trim() || !niche.trim()) {
+      alert("Por favor, preencha o nome da empresa e o nicho.");
       return;
     }
     setIsGenerating(true);
@@ -48,20 +115,58 @@ const GenerateApproach: React.FC = () => {
       const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
       
       const systemInstruction = `
-        Atue como um Especialista em Copywriting e Vendas (SDR/Closer).
-        Sua missão é criar uma mensagem de abordagem fria ou morna, altamente persuasiva e personalizada.
-        
-        A mensagem deve ser pronta para enviar (WhatsApp, Email ou LinkedIn), com assunto (se email) e corpo.
+        Atue como um Copywriter Sênior especializado em vendas B2B e B2C.
+        Sua tarefa é gerar 4 versões de abordagem baseadas nos dados fornecidos, uma para cada canal: Instagram, Email, WhatsApp e Telefone.
+
+        Retorne APENAS um JSON válido com esta estrutura exata:
+        {
+          "instagram": "Texto curto e direto para DM...",
+          "email": "Assunto: ... \\n\\nCorpo do email...",
+          "whatsapp": "Texto conversacional e direto...",
+          "phone": "Roteiro passo a passo e objeções..."
+        }
+
+        REGRAS PARA CADA CANAL:
+
+        1. **Instagram (DM)**:
+           - Curto, direto e levemente casual (respeitando o Tom).
+           - Saudação com nome.
+           - 1 frase de conexão com o nicho.
+           - 1-2 frases de oferta/benefício.
+           - CTA simples (ex: "podemos conversar?").
+           - Sem assunto. Max 1 emoji.
+
+        2. **E-mail**:
+           - Deve começar com uma linha "Assunto: [Assunto Persuasivo]".
+           - Saudação formal/neutra.
+           - 2-3 parágrafos curtos: Quem é você, conexão com nicho, como pode ajudar (objetivo) e cases (se houver).
+           - Assinatura simples.
+
+        3. **WhatsApp**:
+           - Tom conversado e profissional.
+           - Frases curtas com quebras de linha.
+           - Saudação + Quem é você + Benefício principal.
+           - CTA direta (ex: "Topa uma conversa rápida?").
+
+        4. **Roteiro de Ligação**:
+           - NÃO gere texto corrido. Gere um ROTEIRO estruturado em tópicos (Markdown):
+             - 1. Abertura
+             - 2. Conexão/Contexto
+             - 3. Diagnóstico Rápido
+             - 4. Apresentação da Solução (incluir Cases aqui se houver)
+             - 5. Fechamento
+           - LOGO ABAIXO do roteiro, adicione uma seção: "**Possíveis objeções e respostas sugeridas**" com 3-5 objeções comuns e como contornar.
+
+        DADOS VARIÁVEIS:
+        - Nome Responsável: ${contactName || 'Responsável'}
+        - Empresa: ${companyName}
+        - Nicho: ${niche}
+        - Tom: ${tone}
+        - Objetivo: ${objective}
+        - Cases: ${cases || 'Nenhum case específico fornecido (use argumentos gerais de autoridade)'}
       `;
 
-      const promptContent = `
-        Cliente/Lead Alvo: ${target}
-        Tom de Voz: ${tone}
-        Objetivo da Abordagem: ${objective}
-        Detalhes Específicos: ${details}
-        
-        Escreva a mensagem de abordagem.
-      `;
+      const promptContent = `Gere as 4 abordagens agora.`;
 
       const response = await ai.models.generateContent({
         model: 'gemini-2.5-flash',
@@ -73,226 +178,370 @@ const GenerateApproach: React.FC = () => {
         ],
         config: {
           systemInstruction: systemInstruction,
+          responseMimeType: "application/json",
           temperature: 0.7,
         }
       });
 
       if (response.text) {
-        setGeneratedMessage(response.text);
+        setResults(JSON.parse(response.text));
       }
     } catch (error) {
-      console.error("Error generating message:", error);
-      setGeneratedMessage("Erro ao gerar mensagem. Tente novamente.");
+      console.error("Error generating messages:", error);
+      alert("Erro ao gerar mensagens. Tente novamente.");
     } finally {
       setIsGenerating(false);
     }
   };
 
-  const copyToClipboard = () => {
-    navigator.clipboard.writeText(generatedMessage);
-    setHasCopied(true);
-    setTimeout(() => setHasCopied(false), 2000);
+  const copyToClipboard = (text: string, key: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedStates(prev => ({ ...prev, [key]: true }));
+    setTimeout(() => {
+      setCopiedStates(prev => ({ ...prev, [key]: false }));
+    }, 2000);
   };
 
   const saveProject = () => {
-    if (!projectName.trim()) {
-      alert("Dê um nome para salvar a abordagem.");
-      return;
+    if (!results) return;
+    if (!user) {
+        alert("Você precisa estar logado para salvar.");
+        return;
     }
-
-    const projects: Project[] = JSON.parse(localStorage.getItem("prompt_projects") || "[]");
     
-    const newProject: Project = {
-      id: projectId || Date.now().toString(),
-      name: projectName,
+    // Auto-generate name if empty
+    const finalName = projectName.trim() || `Abordagem Multi-canal - ${companyName}`;
+    
+    const newProjectData = {
+      name: finalName,
       date: new Date().toLocaleDateString("pt-BR"),
-      prompt: generatedMessage,
+      prompt: JSON.stringify(results),
       formData: {
-        target,
+        companyName,
+        contactName,
+        niche,
         tone,
         objective,
-        details
+        cases,
+        messageType: 'Multi-channel'
       },
-      type: 'approach'
+      userId: user.id,
+      type: 'approach' as const
     };
 
-    let updatedProjects;
     if (projectId) {
-      updatedProjects = projects.map(p => p.id === projectId ? newProject : p);
+        // Update existing
+        dbProjects.update({ ...newProjectData, id: projectId });
     } else {
-      updatedProjects = [newProject, ...projects];
+        // Create new
+        const created = dbProjects.create(newProjectData);
+        setProjectId(created.id);
     }
 
-    localStorage.setItem("prompt_projects", JSON.stringify(updatedProjects));
-    setProjectId(newProject.id);
+    setProjectName(finalName);
+    loadSavedApproaches();
     alert("Abordagem salva com sucesso!");
   };
 
-  const sendWhatsApp = () => {
-    const text = encodeURIComponent(generatedMessage);
-    window.open(`https://wa.me/?text=${text}`, '_blank');
-  };
-
-  const sendEmail = () => {
-    // Basic clean up to try and find a subject line if present in the text
-    const lines = generatedMessage.split('\n');
-    let subject = "Proposta de Parceria";
-    let body = generatedMessage;
-    
-    // Very naive heuristic: check if first line looks like a subject
-    if (lines[0].toLowerCase().includes("assunto:")) {
-        subject = lines[0].replace(/assunto:/i, '').trim();
-        body = lines.slice(1).join('\n').trim();
-    }
-    
-    const mailto = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    window.location.href = mailto;
-  };
-
   return (
-    <div className="max-w-4xl mx-auto space-y-8 pb-12">
+    <div className="max-w-5xl mx-auto space-y-8 pb-12 px-4 md:px-0">
+      
+      {/* 1. Header */}
       <div className="text-center space-y-4">
-        <h1 className="text-4xl font-bold tracking-tight bg-gradient-to-r from-primary to-blue-600 bg-clip-text text-transparent">
-          Gerador de Abordagem
+        <h1 className="text-4xl font-bold tracking-tight bg-gradient-to-r from-white to-gray-400 bg-clip-text text-transparent">
+          Copy de Abordagem
         </h1>
         <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-          Crie mensagens irresistíveis para conectar com seus leads.
+          Gere mensagens personalizadas para conquistar clientes em todos os canais.
         </p>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-5">
-        <div className="lg:col-span-2 space-y-6">
-          <Card className="border-2 shadow-sm">
-            <CardHeader>
-              <CardTitle className="text-lg">Configurar Abordagem</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
+      <div className="space-y-8">
+        
+        {/* Form Section */}
+        <Card className="bg-[#111111] border-[#252525] shadow-lg">
+          <CardHeader>
+            <CardTitle className="text-lg text-white">Configuração da Abordagem</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="target">1. Quem você quer abordar?</Label>
+                <Label htmlFor="companyName">1. Nome da Empresa</Label>
                 <Input 
-                  id="target" 
-                  placeholder="Ex: Dono de restaurante, Diretor de Marketing..." 
-                  value={target}
-                  onChange={(e) => setTarget(e.target.value)}
+                  id="companyName" 
+                  placeholder="Ex.: Pizzaria Sabor & Forno" 
+                  value={companyName}
+                  onChange={(e) => setCompanyName(e.target.value)}
+                  className="bg-[#0f0f0f] border-[#333]"
                 />
               </div>
-              
               <div className="space-y-2">
-                <Label htmlFor="tone">2. Qual o tom da mensagem?</Label>
+                <Label htmlFor="contactName">2. Nome do Responsável</Label>
                 <Input 
-                  id="tone" 
-                  placeholder="Ex: Amigável, Formal, Persuasivo..." 
-                  value={tone}
-                  onChange={(e) => setTone(e.target.value)}
+                  id="contactName" 
+                  placeholder="Ex.: João" 
+                  value={contactName}
+                  onChange={(e) => setContactName(e.target.value)}
+                  className="bg-[#0f0f0f] border-[#333]"
                 />
               </div>
+            </div>
 
+            <div className="space-y-2">
+              <Label htmlFor="niche">3. Nicho de Atuação</Label>
+              <Input 
+                id="niche" 
+                placeholder="Ex.: pizzaria, clínica de estética, barbearia" 
+                value={niche}
+                onChange={(e) => setNiche(e.target.value)}
+                className="bg-[#0f0f0f] border-[#333]"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="objective">3. Qual o objetivo?</Label>
-                <Input 
-                  id="objective" 
-                  placeholder="Ex: Agendar reunião, Vender serviço..." 
+                <Label>4. Tom da Mensagem</Label>
+                <div className="flex gap-2">
+                  {['Formal', 'Neutro', 'Informal'].map((t) => (
+                    <button
+                      key={t}
+                      onClick={() => setTone(t)}
+                      className={cn(
+                        "flex-1 py-2 text-sm rounded-md border transition-all duration-200",
+                        tone === t 
+                          ? "bg-white text-black border-white font-medium" 
+                          : "bg-transparent text-muted-foreground border-[#333] hover:border-gray-500"
+                      )}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="objective">5. Objetivo da Mensagem</Label>
+                <select
+                  id="objective"
                   value={objective}
                   onChange={(e) => setObjective(e.target.value)}
-                />
+                  className="flex h-10 w-full rounded-md border border-[#333] bg-[#0f0f0f] px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-white/20 transition-all"
+                >
+                  <option value="Vender produto/serviço">Vender produto/serviço</option>
+                  <option value="Agendar reunião">Agendar reunião</option>
+                  <option value="Apresentar portfólio">Apresentar portfólio</option>
+                  <option value="Reativar cliente">Reativar cliente</option>
+                </select>
               </div>
+            </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="details">4. Detalhes específicos?</Label>
-                <Textarea 
-                  id="details" 
-                  placeholder="Ex: Mencionar que vi o post recente deles..." 
-                  value={details}
-                  onChange={(e) => setDetails(e.target.value)}
-                  className="min-h-[80px]"
-                />
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="cases">6. Cases ou Resultados (Opcional)</Label>
+              <Textarea 
+                id="cases" 
+                placeholder="Ex.: Já ajudei empresas do mesmo nicho a aumentar em 35% os pedidos online." 
+                value={cases}
+                onChange={(e) => setCases(e.target.value)}
+                className="bg-[#0f0f0f] border-[#333] min-h-[80px]"
+              />
+            </div>
 
-              <Button 
-                className="w-full mt-2 gap-2" 
-                size="lg"
-                onClick={generateMessage}
-                isLoading={isGenerating}
-                disabled={!target.trim()}
-              >
-                {!isGenerating && <Wand2 size={18} />}
-                Gerar Abordagem com IA
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
+            <Button 
+              className="w-full h-12 text-base font-semibold shadow-xl mt-4" 
+              size="lg"
+              onClick={generateMessages}
+              isLoading={isGenerating}
+              disabled={!companyName.trim() || !niche.trim()}
+            >
+              {!isGenerating && <Wand2 className="mr-2 h-5 w-5" />}
+              Gerar Mensagens de Abordagem
+            </Button>
+          </CardContent>
+        </Card>
 
-        <div className="lg:col-span-3">
-          {generatedMessage ? (
-            <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-500">
-              <Card className="bg-white text-black border shadow-sm h-full">
-                <CardHeader className="border-b bg-gray-50/50 p-4">
-                    <div className="flex justify-between items-center">
-                        <CardTitle className="text-base">Mensagem Gerada</CardTitle>
-                        <Button 
-                            size="sm" 
-                            variant="ghost" 
-                            onClick={copyToClipboard}
-                            className="text-gray-600 hover:text-black"
-                        >
-                            {hasCopied ? <Check size={16} className="mr-2" /> : <Copy size={16} className="mr-2" />}
-                            {hasCopied ? "Copiado" : "Copiar"}
-                        </Button>
-                    </div>
-                </CardHeader>
-                <CardContent className="p-6 h-[400px] overflow-y-auto">
-                  <div className="prose prose-sm max-w-none font-sans whitespace-pre-wrap leading-relaxed text-gray-800">
-                    {generatedMessage}
+        {/* Results Section */}
+        {results && (
+          <div className="animate-in fade-in slide-in-from-bottom-8 duration-700 space-y-6">
+             <div className="flex items-center justify-between">
+                <h2 className="text-xl font-semibold text-white">Resultados Gerados</h2>
+                <div className="flex gap-2">
+                    <Button variant="ghost" size="sm" onClick={generateMessages}>
+                        <RefreshCw size={14} className="mr-2"/> Regenerar
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={saveProject}>
+                        <Save size={14} className="mr-2"/> Salvar Abordagem
+                    </Button>
+                </div>
+             </div>
+
+             <div className="grid grid-cols-1 gap-6">
+                
+                {/* 1. Instagram */}
+                <Card className="bg-[#111111] border-[#252525] shadow-lg overflow-hidden">
+                    <CardHeader className="bg-gradient-to-r from-[#833ab4]/10 to-[#fd1d1d]/10 border-b border-[#252525] py-4">
+                        <div className="flex items-center justify-between">
+                            <CardTitle className="text-base text-white flex items-center gap-2">
+                                <Instagram size={18} className="text-[#E1306C]" />
+                                Mensagem para Instagram (DM)
+                            </CardTitle>
+                            <Button 
+                                variant="secondary" 
+                                size="sm" 
+                                className="h-8 text-xs bg-[#111] border-[#333] hover:bg-[#222]"
+                                onClick={() => copyToClipboard(results.instagram, 'insta')}
+                            >
+                                {copiedStates['insta'] ? <Check size={14} className="mr-1 text-emerald-500" /> : <Copy size={14} className="mr-1" />}
+                                {copiedStates['insta'] ? "Copiado" : "Copiar mensagem"}
+                            </Button>
+                        </div>
+                    </CardHeader>
+                    <CardContent className="p-6">
+                        <div className="whitespace-pre-wrap text-gray-300 text-sm leading-relaxed font-sans">
+                            {results.instagram}
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {/* 2. Email */}
+                <Card className="bg-[#111111] border-[#252525] shadow-lg overflow-hidden">
+                    <CardHeader className="bg-blue-500/5 border-b border-[#252525] py-4">
+                        <div className="flex items-center justify-between">
+                            <CardTitle className="text-base text-white flex items-center gap-2">
+                                <Mail size={18} className="text-blue-400" />
+                                Mensagem para E-mail
+                            </CardTitle>
+                            <Button 
+                                variant="secondary" 
+                                size="sm" 
+                                className="h-8 text-xs bg-[#111] border-[#333] hover:bg-[#222]"
+                                onClick={() => copyToClipboard(results.email, 'email')}
+                            >
+                                {copiedStates['email'] ? <Check size={14} className="mr-1 text-emerald-500" /> : <Copy size={14} className="mr-1" />}
+                                {copiedStates['email'] ? "Copiado" : "Copiar mensagem"}
+                            </Button>
+                        </div>
+                    </CardHeader>
+                    <CardContent className="p-6">
+                        <div className="whitespace-pre-wrap text-gray-300 text-sm leading-relaxed font-sans">
+                            {results.email}
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {/* 3. WhatsApp */}
+                <Card className="bg-[#111111] border-[#252525] shadow-lg overflow-hidden">
+                    <CardHeader className="bg-emerald-500/5 border-b border-[#252525] py-4">
+                        <div className="flex items-center justify-between">
+                            <CardTitle className="text-base text-white flex items-center gap-2">
+                                <MessageCircle size={18} className="text-emerald-400" />
+                                Mensagem para WhatsApp
+                            </CardTitle>
+                            <Button 
+                                variant="secondary" 
+                                size="sm" 
+                                className="h-8 text-xs bg-[#111] border-[#333] hover:bg-[#222]"
+                                onClick={() => copyToClipboard(results.whatsapp, 'whatsapp')}
+                            >
+                                {copiedStates['whatsapp'] ? <Check size={14} className="mr-1 text-emerald-500" /> : <Copy size={14} className="mr-1" />}
+                                {copiedStates['whatsapp'] ? "Copiado" : "Copiar mensagem"}
+                            </Button>
+                        </div>
+                    </CardHeader>
+                    <CardContent className="p-6">
+                        <div className="whitespace-pre-wrap text-gray-300 text-sm leading-relaxed font-sans">
+                            {results.whatsapp}
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {/* 4. Phone Script */}
+                <Card className="bg-[#111111] border-[#252525] shadow-lg overflow-hidden">
+                    <CardHeader className="bg-orange-500/5 border-b border-[#252525] py-4">
+                        <div className="flex items-center justify-between">
+                            <CardTitle className="text-base text-white flex items-center gap-2">
+                                <Phone size={18} className="text-orange-400" />
+                                Roteiro de Ligação
+                            </CardTitle>
+                            <Button 
+                                variant="secondary" 
+                                size="sm" 
+                                className="h-8 text-xs bg-[#111] border-[#333] hover:bg-[#222]"
+                                onClick={() => copyToClipboard(results.phone, 'phone')}
+                            >
+                                {copiedStates['phone'] ? <Check size={14} className="mr-1 text-emerald-500" /> : <Copy size={14} className="mr-1" />}
+                                {copiedStates['phone'] ? "Copiado" : "Copiar roteiro"}
+                            </Button>
+                        </div>
+                    </CardHeader>
+                    <CardContent className="p-6">
+                        <div className="prose prose-invert prose-sm max-w-none text-gray-300">
+                             <div className="whitespace-pre-wrap font-sans">
+                                {results.phone}
+                             </div>
+                        </div>
+                    </CardContent>
+                </Card>
+
+             </div>
+          </div>
+        )}
+
+        {/* Saved Approaches List */}
+        <div className="space-y-4 pt-8">
+            <h2 className="text-2xl font-bold text-white tracking-tight border-b border-[#252525] pb-2">
+               Abordagens Salvas
+            </h2>
+
+            {savedApproaches.length === 0 ? (
+               <div className="py-12 text-center border border-dashed border-[#252525] rounded-xl bg-[#0f0f0f]">
+                  <MessageSquare className="h-12 w-12 text-neutral-700 mx-auto mb-3 opacity-50" />
+                  <p className="text-neutral-500">Nenhuma abordagem salva ainda.</p>
+               </div>
+            ) : (
+               <div className="rounded-xl border border-[#252525] overflow-hidden bg-[#111111]">
+                  <div className="overflow-x-auto">
+                     <table className="w-full text-sm text-left">
+                        <thead className="bg-[#1A1A1A] text-neutral-400 font-medium uppercase text-xs tracking-wider">
+                           <tr>
+                              <th className="px-6 py-4">Empresa</th>
+                              <th className="px-6 py-4">Nicho</th>
+                              <th className="px-6 py-4">Data</th>
+                              <th className="px-6 py-4 text-right">Ações</th>
+                           </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#252525]">
+                           {savedApproaches.map((approach) => (
+                              <tr key={approach.id} className="hover:bg-[#161616] transition-colors group">
+                                 <td className="px-6 py-4 font-medium text-white">{approach.formData.companyName}</td>
+                                 <td className="px-6 py-4 text-neutral-300">{approach.formData.niche}</td>
+                                 <td className="px-6 py-4 text-neutral-500">{approach.date}</td>
+                                 <td className="px-6 py-4 text-right">
+                                    <div className="flex justify-end gap-2">
+                                       <button 
+                                          onClick={() => loadApproach(approach)}
+                                          className="p-1.5 rounded-md text-neutral-500 hover:text-white hover:bg-[#222] transition-colors"
+                                          title="Visualizar"
+                                       >
+                                          <Eye size={16} />
+                                       </button>
+                                       <button 
+                                          onClick={() => handleDelete(approach.id)}
+                                          className="p-1.5 rounded-md text-neutral-500 hover:text-red-400 hover:bg-red-950/20 transition-colors"
+                                          title="Excluir"
+                                       >
+                                          <Trash2 size={16} />
+                                       </button>
+                                    </div>
+                                 </td>
+                              </tr>
+                           ))}
+                        </tbody>
+                     </table>
                   </div>
-                </CardContent>
-              </Card>
-
-              <div className="flex flex-col gap-4 p-4 bg-card rounded-xl border shadow-sm">
-                <div className="w-full space-y-2">
-                    <Label htmlFor="projectName">Nome da Abordagem</Label>
-                    <Input 
-                      id="projectName"
-                      placeholder="Ex: Abordagem Restaurantes Fria"
-                      value={projectName}
-                      onChange={(e) => setProjectName(e.target.value)}
-                    />
-                </div>
-                <div className="flex flex-wrap gap-2">
-                    <Button 
-                      variant="secondary" 
-                      className="flex-1 gap-2" 
-                      onClick={saveProject}
-                    >
-                      <Save size={16} />
-                      Salvar
-                    </Button>
-                    <Button 
-                      variant="outline"
-                      className="flex-1 gap-2 border-green-200 hover:bg-green-50 hover:text-green-700 dark:border-green-800 dark:hover:bg-green-900/30" 
-                      onClick={sendWhatsApp}
-                    >
-                      <Send size={16} />
-                      WhatsApp
-                    </Button>
-                    <Button 
-                      variant="outline"
-                      className="flex-1 gap-2" 
-                      onClick={sendEmail}
-                    >
-                      <Send size={16} />
-                      Email
-                    </Button>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="h-full flex flex-col items-center justify-center p-8 border-2 border-dashed rounded-xl bg-muted/20 text-muted-foreground text-center">
-              <MessageSquare className="h-16 w-16 mb-4 opacity-20" />
-              <h3 className="text-lg font-medium">Sua mensagem aparecerá aqui</h3>
-              <p className="text-sm max-w-xs mt-2">Configure os parâmetros ao lado para gerar uma abordagem personalizada.</p>
-            </div>
-          )}
+               </div>
+            )}
         </div>
+
       </div>
     </div>
   );

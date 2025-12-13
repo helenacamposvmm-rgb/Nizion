@@ -10,25 +10,122 @@ import CreateContracts from './pages/CreateContracts';
 import FindClients from './pages/FindClients';
 import GenerateApproach from './pages/GenerateApproach';
 import Academy from './pages/Academy';
+import Login from './pages/auth/Login';
+import Register from './pages/auth/Register';
+import ForgotPassword from './pages/auth/ForgotPassword';
+import { AuthProvider } from './context/AuthContext';
+import { NotificationProvider } from './context/NotificationContext';
+import { ProtectedRoute } from './components/ProtectedRoute';
 
 const App: React.FC = () => {
   return (
-    <Router>
-      <Layout>
-        <Routes>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/create-site" element={<CreateSite />} />
-          <Route path="/create-contacts" element={<CreateContacts />} />
-          <Route path="/find-clients" element={<FindClients />} />
-          <Route path="/create-contracts" element={<CreateContracts />} />
-          <Route path="/generate-approach" element={<GenerateApproach />} />
-          <Route path="/academy" element={<Academy />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/my-projects" element={<MyProjects />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Layout>
-    </Router>
+    <AuthProvider>
+      <NotificationProvider>
+        <Router>
+          <Routes>
+            {/* Public Auth Routes */}
+            <Route path="/login" element={<Login />} />
+            <Route path="/registro" element={<Register />} />
+            <Route path="/esqueci-senha" element={<ForgotPassword />} />
+
+            {/* Protected Routes */}
+            <Route
+              path="/"
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <Dashboard />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/create-site"
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <CreateSite />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/create-contacts"
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <CreateContacts />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/find-clients"
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <FindClients />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/create-contracts"
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <CreateContracts />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/generate-approach"
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <GenerateApproach />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/academy"
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <Academy />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <Settings />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/my-projects"
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <MyProjects />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
+            
+            {/* Fallback */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Router>
+      </NotificationProvider>
+    </AuthProvider>
   );
 };
 

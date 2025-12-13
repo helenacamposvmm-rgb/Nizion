@@ -61,7 +61,8 @@ export function AppDock() {
   const items = data.map(item => ({
     icon: item.icon,
     label: item.label,
-    onClick: () => navigate(item.path)
+    onClick: () => navigate(item.path),
+    path: item.path // Passa a propriedade path para o DockIconButton
   }));
 
   return (

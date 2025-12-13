@@ -1,7 +1,8 @@
 import { cn } from "../../lib/utils";
 import { Link, LinkProps } from "react-router-dom";
 import React, { useState, createContext, useContext } from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
+import { Menu, X } from "lucide-react";
 
 interface Links {
   label: string;
@@ -28,16 +29,19 @@ export const useSidebar = () => {
   return context;
 };
 
+interface SidebarProviderProps {
+  children?: React.ReactNode;
+  open?: boolean;
+  setOpen?: React.Dispatch<React.SetStateAction<boolean>>;
+  animate?: boolean;
+}
+
 export const SidebarProvider = ({
   children,
   open: openProp,
   setOpen: setOpenProp,
   animate = true,
-}: React.PropsWithChildren<{
-  open?: boolean;
-  setOpen?: React.Dispatch<React.SetStateAction<boolean>>;
-  animate?: boolean;
-}>) => {
+}: SidebarProviderProps) => {
   const [openState, setOpenState] = useState(false);
 
   const open = openProp !== undefined ? openProp : openState;
@@ -55,11 +59,7 @@ export const Sidebar = ({
   open,
   setOpen,
   animate,
-}: React.PropsWithChildren<{
-  open?: boolean;
-  setOpen?: React.Dispatch<React.SetStateAction<boolean>>;
-  animate?: boolean;
-}>) => {
+}: SidebarProviderProps) => {
   return (
     <SidebarProvider open={open} setOpen={setOpen} animate={animate}>
       {children}
@@ -71,6 +71,7 @@ export const SidebarBody = (props: React.ComponentProps<typeof motion.div>) => {
   return (
     <>
       <DesktopSidebar {...props} />
+      <MobileSidebar {...(props as React.ComponentProps<"div">)} />
     </>
   );
 };
@@ -99,9 +100,59 @@ export const DesktopSidebar = ({
   );
 };
 
+export const MobileSidebar = ({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"div">) => {
+  const { open, setOpen } = useSidebar();
+  return (
+    <>
+      <div
+        className={cn(
+          "h-14 px-4 py-4 flex flex-row md:hidden items-center justify-between bg-neutral-100 dark:bg-black w-full border-b dark:border-neutral-800 sticky top-0 z-40"
+        )}
+        {...props}
+      >
+        <div className="flex justify-between items-center z-20 w-full">
+            <span className="text-sm font-bold text-neutral-800 dark:text-neutral-200">Menu</span>
+            <Menu
+                className="text-neutral-800 dark:text-neutral-200 cursor-pointer"
+                onClick={() => setOpen(!open)}
+            />
+        </div>
+        <AnimatePresence>
+          {open && (
+            <motion.div
+              initial={{ x: "-100%", opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: "-100%", opacity: 0 }}
+              transition={{
+                duration: 0.3,
+                ease: "easeInOut",
+              }}
+              className={cn(
+                "fixed h-full w-full inset-0 bg-white dark:bg-[#080808] p-10 z-[100] flex flex-col justify-between overflow-y-auto",
+                className
+              )}
+            >
+              <div
+                className="absolute right-10 top-10 z-50 text-neutral-800 dark:text-neutral-200 cursor-pointer p-2 rounded-full bg-neutral-100 dark:bg-neutral-800"
+                onClick={() => setOpen(!open)}
+              >
+                <X />
+              </div>
+              {children}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </>
+  );
+};
+
 interface SidebarLinkProps extends Omit<LinkProps, "to"> {
-    link: Links;
-    className?: string;
+  link: Links;
 }
 
 export const SidebarLink = ({

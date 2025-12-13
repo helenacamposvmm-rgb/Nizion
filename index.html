@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Prompt Pronto | Dashboard</title>
+    <title>Nizion IA | Dashboard</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -12,6 +12,10 @@
         darkMode: 'class',
         theme: {
           extend: {
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+              heading: ['Space Grotesk', 'sans-serif'],
+            },
             colors: {
               border: "hsl(var(--border))",
               input: "hsl(var(--input))",
@@ -91,74 +95,49 @@
       }
     </script>
     <style>
-      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
       
       :root {
         --radius: 0.75rem; /* 12px */
         --font-sans: 'Inter', sans-serif;
-      }
-  
-      .dark {
-        /* Black background #000000 */
-        --background: 0 0% 0%;
-        /* White text #FFFFFF */
-        --foreground: 0 0% 100%;
+
+        /* Nizion IA Dark Theme - Enforced Globally */
+        /* Background: Very dark grey/black */
+        --background: 0 0% 3%; /* #080808 approx */
         
-        /* Card #1C1C1C */
-        --card: 0 0% 11%;
-        --card-foreground: 0 0% 100%;
+        /* Foreground: White/Off-white */
+        --foreground: 0 0% 95%;
         
-        --popover: 0 0% 11%;
-        --popover-foreground: 0 0% 100%;
+        /* Card: Dark grey #111111 */
+        --card: 0 0% 7%; /* #121212 */
+        --card-foreground: 0 0% 95%;
         
-        /* Buttons/Primary #222222 */
-        --primary: 0 0% 13%;
-        --primary-foreground: 0 0% 100%;
+        --popover: 0 0% 7%;
+        --popover-foreground: 0 0% 95%;
         
-        /* Secondary #1C1C1C or slightly lighter for contrast if needed, keep similar to card */
-        --secondary: 0 0% 11%;
-        --secondary-foreground: 0 0% 100%;
+        /* Primary: Metallic White/Grey for text/icons */
+        --primary: 0 0% 90%; 
+        --primary-foreground: 0 0% 7%;
         
-        /* Muted #AAAAAA is text, so muted background should be subtle */
-        --muted: 0 0% 15%;
-        --muted-foreground: 0 0% 67%; /* #AAAAAA */
+        /* Secondary: Darker grey */
+        --secondary: 0 0% 10%;
+        --secondary-foreground: 0 0% 95%;
+        
+        /* Muted: Subtle grey */
+        --muted: 0 0% 12%;
+        --muted-foreground: 0 0% 60%;
         
         --accent: 0 0% 15%;
         --accent-foreground: 0 0% 100%;
         
-        --destructive: 0 62.8% 30.6%;
+        --destructive: 0 60% 30%;
         --destructive-foreground: 0 0% 100%;
         
-        /* Border #333333 */
-        --border: 0 0% 20%;
-        /* Input border */
-        --input: 0 0% 20%;
-        --ring: 0 0% 83.9%;
-      }
-
-      /* Light mode overrides - keeping default light mode or adjusting slightly for consistency? 
-         Keeping existing light mode values for now as request focused on Dark Premium. 
-      */
-      html:not(.dark) {
-        --background: 0 0% 100%;
-        --foreground: 240 10% 3.9%;
-        --card: 0 0% 100%;
-        --card-foreground: 240 10% 3.9%;
-        --popover: 0 0% 100%;
-        --popover-foreground: 240 10% 3.9%;
-        --primary: 240 5.9% 10%;
-        --primary-foreground: 0 0% 98%;
-        --secondary: 240 4.8% 95.9%;
-        --secondary-foreground: 240 5.9% 10%;
-        --muted: 240 4.8% 95.9%;
-        --muted-foreground: 240 3.8% 46.1%;
-        --accent: 240 4.8% 95.9%;
-        --accent-foreground: 240 5.9% 10%;
-        --destructive: 0 84.2% 60.2%;
-        --destructive-foreground: 0 0% 98%;
-        --border: 240 5.9% 90%;
-        --input: 240 5.9% 90%;
-        --ring: 240 5.9% 10%;
+        /* Border: Subtle metallic grey #2A2A2A */
+        --border: 0 0% 16.5%; /* #2A2A2A */
+        
+        --input: 0 0% 16.5%;
+        --ring: 0 0% 80%;
       }
 
       body {
@@ -172,19 +151,23 @@
   <script type="importmap">
 {
   "imports": {
-    "react/": "https://aistudiocdn.com/react@^19.2.1/",
-    "react": "https://aistudiocdn.com/react@^19.2.1",
-    "lucide-react": "https://aistudiocdn.com/lucide-react@^0.556.0",
-    "react-router-dom": "https://aistudiocdn.com/react-router-dom@^7.10.1",
-    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.1/",
-    "react-dom": "https://aistudiocdn.com/react-dom@^19.2.1",
-    "clsx": "https://aistudiocdn.com/clsx@^2.1.1",
-    "tailwind-merge": "https://aistudiocdn.com/tailwind-merge@^3.4.0",
-    "@google/genai": "https://aistudiocdn.com/@google/genai@^1.31.0",
-    "framer-motion": "https://aistudiocdn.com/framer-motion@^11.0.0",
-    "@radix-ui/react-tooltip": "https://esm.sh/@radix-ui/react-tooltip@1.0.7?external=react,react-dom",
-    "@radix-ui/react-slot": "https://esm.sh/@radix-ui/react-slot@1.0.2?external=react,react-dom",
-    "class-variance-authority": "https://esm.sh/class-variance-authority@0.7.0"
+    "react": "https://esm.sh/react@18.2.0",
+    "react/": "https://esm.sh/react@18.2.0/",
+    "react-dom": "https://esm.sh/react-dom@18.2.0",
+    "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+    "react-router-dom": "https://esm.sh/react-router-dom@6.22.3?deps=react@18.2.0,react-dom@18.2.0",
+    "lucide-react": "https://esm.sh/lucide-react@0.344.0?deps=react@18.2.0",
+    "clsx": "https://esm.sh/clsx@2.1.1",
+    "tailwind-merge": "https://esm.sh/tailwind-merge@2.2.1",
+    "@google/genai": "https://esm.sh/@google/genai@0.1.0",
+    "framer-motion": "https://esm.sh/framer-motion@11.0.8?deps=react@18.2.0,react-dom@18.2.0",
+    "@radix-ui/react-tooltip": "https://esm.sh/@radix-ui/react-tooltip@1.0.7?deps=react@18.2.0,react-dom@18.2.0",
+    "@radix-ui/react-slot": "https://esm.sh/@radix-ui/react-slot@1.0.2?deps=react@18.2.0,react-dom@18.2.0",
+    "class-variance-authority": "https://esm.sh/class-variance-authority@0.7.0",
+    "@radix-ui/react-avatar": "https://esm.sh/@radix-ui/react-avatar@1.1.1?deps=react@18.2.0,react-dom@18.2.0",
+    "@radix-ui/react-separator": "https://esm.sh/@radix-ui/react-separator@1.1.0?deps=react@18.2.0,react-dom@18.2.0",
+    "@radix-ui/react-popover": "https://esm.sh/@radix-ui/react-popover@1.1.2?deps=react@18.2.0,react-dom@18.2.0",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.3/"
   }
 }
 </script>

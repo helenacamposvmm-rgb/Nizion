@@ -19,7 +19,7 @@ const ShimmerButton = React.forwardRef<HTMLButtonElement, ShimmerButtonProps>(
       shimmerColor = "#ffffff",
       shimmerSize = "0.05em",
       shimmerDuration = "3s",
-      borderRadius = "12px", // Default adjusted to match app theme (xl is 0.75rem = 12px)
+      borderRadius = "100px",
       background = "rgba(0, 0, 0, 1)",
       className,
       children,
