@@ -169,7 +169,7 @@ export function DockItem({ children, className, onClick }: DockItemProps) {
       aria-haspopup='true'
     >
       {Children.map(children, (child) =>
-        cloneElement(child as React.ReactElement, { width, isHovered })
+        cloneElement(child as any, { width, isHovered })
       )}
     </motion.div>
   );

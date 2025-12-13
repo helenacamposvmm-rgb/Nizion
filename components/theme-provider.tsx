@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 
-type Theme = "dark";
+type Theme = "dark" | "light";
 
 interface ThemeProviderProps {
   children?: React.ReactNode;
@@ -11,7 +11,7 @@ interface ThemeProviderProps {
 interface ThemeProviderState {
   theme: Theme;
   setTheme: (theme: Theme) => void;
-  resolvedTheme: "dark";
+  resolvedTheme: Theme;
 }
 
 const initialState: ThemeProviderState = {
@@ -41,7 +41,7 @@ export function ThemeProvider({
 
   const value = {
     theme: "dark" as Theme,
-    setTheme: () => {
+    setTheme: (t: Theme) => {
       // No-op: preventing theme change
       console.log("Theme switching disabled. Only dark mode allowed.");
     },
