@@ -60,7 +60,7 @@ const Login: React.FC = () => {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="password">Senha</Label>
-                <Link to="/esqueci-senha" class="text-xs text-neutral-400 hover:text-white">
+                <Link to="/esqueci-senha" className="text-xs text-neutral-400 hover:text-white">
                   Esqueceu a senha?
                 </Link>
               </div>
